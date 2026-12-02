@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="SPLITLINE – 5-gegen-5 Taktik-Shooter im Browser">
+<meta name="theme-color" content="#0f1923">
+<title>SPLITLINE – Taktik-Shooter</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0f1923;color:#ece8e1;font-family:'Barlow Condensed','Arial Narrow',sans-serif;user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none}
+#top{top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:flex-start}
+.team{display:flex;gap:3px;margin-top:6px}
+.pip{width:26px;height:30px;background:#17c3a5;clip-path:polygon(0 0,100% 0,100% 75%,50% 100%,0 75%)}
+#enemyPips .pip{background:#ff4655}.pip.dead{opacity:.18}
+.score{font-size:34px;font-weight:800;min-width:42px;text-align:center;background:#0f1923cc;padding:0 6px}
+#sa{color:#17c3a5}#sb{color:#ff4655}
+#timer{font-size:30px;font-weight:700;background:#0f1923dd;min-width:80px;text-align:center;padding:2px 8px}
+#timer.spike{color:#ff4655}
+#minimap{top:12px;left:12px;width:180px;height:216px;background:#0f1923bb;border:1px solid #ece8e133}
+#feed{top:12px;right:12px;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.kill{background:#0f1923cc;padding:3px 10px;font-size:18px;border-left:3px solid #17c3a5}
+.kill.bad{border-color:#ff4655}.kill b{color:#17c3a5}.kill i{color:#ff4655;font-style:normal;font-weight:700}
+#hp{left:28%;bottom:18px;display:flex;gap:16px;align-items:baseline;text-shadow:0 2px 4px #000}
+#hpv{font-size:56px;font-weight:800}#arv{font-size:28px;color:#9fd8ff}
+#ammo{right:30px;bottom:18px;text-align:right;text-shadow:0 2px 4px #000}
+#mag{font-size:60px;font-weight:800}#res{font-size:26px;opacity:.7}#wname{font-size:20px;letter-spacing:2px;text-transform:uppercase}
+#abil{left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:8px}
+.ab{width:66px;height:56px;border:1px solid #ece8e155;background:#0f1923aa;text-align:center;font-size:15px;padding-top:6px}
+.ab b{display:block;font-size:20px;color:#17c3a5}.ab.off{opacity:.35}
+#credits{right:30px;bottom:130px;font-size:24px;color:#9df5c9}
+#cross{left:50%;top:50%}
+#cross i{position:absolute;background:#5dffd0;box-shadow:0 0 0 1px #000a}
+#hit{left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0}
+#hit:before,#hit:after{content:'';position:absolute;left:12px;top:0;width:2px;height:26px;background:#fff;transform:rotate(45deg);-webkit-mask:linear-gradient(#000 35%,#0000 35% 65%,#000 65%)}
+#hit:after{transform:rotate(-45deg)}
+#msg{left:0;right:0;top:19%;text-align:center;font-size:44px;font-weight:800;letter-spacing:3px;text-shadow:0 3px 10px #000}
+#msg small{display:block;font-size:20px;font-weight:500;letter-spacing:1px}
+#prompt{left:0;right:0;top:62%;text-align:center;font-size:22px;text-shadow:0 2px 4px #000}
+#bar{left:50%;top:67%;width:260px;height:8px;margin-left:-130px;background:#0008;display:none}#bar div{height:100%;background:#5dffd0}
+#vign{inset:0;box-shadow:inset 0 0 120px 40px #ff1030;opacity:0}
+#dmgdir{left:50%;top:50%;width:0;height:0;opacity:0}
+#dmgdir:after{content:'';position:absolute;left:-35px;top:-130px;width:70px;height:12px;background:#ff4655;clip-path:polygon(50% 0,100% 100%,0 100%)}
+#scope{inset:0;display:none;background:radial-gradient(circle at center,#0000 0 36vh,#000 36.3vh)}
+#scope:before,#scope:after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:#000}
+#scope:after{left:0;right:0;top:50%;bottom:auto;width:auto;height:1px}
+.screen{position:fixed;inset:0;display:flex;background:#0f1923e0;z-index:5;overflow:auto}
+.panel{max-width:760px;width:94%;padding:20px;margin:auto}
+h1{font-size:72px;font-weight:800;letter-spacing:6px;line-height:1}h1 span{color:#ff4655}
+.sub{font-size:20px;opacity:.75;margin-bottom:18px}
+.keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 20px;font-size:18px;margin:14px 0 20px}
+.keys b{color:#ff4655;display:inline-block;min-width:92px;margin-right:6px}
+button{font-family:inherit;font-weight:700;font-size:20px;letter-spacing:2px;background:#1b2733;color:#ece8e1;border:1px solid #ece8e144;padding:9px 20px;cursor:pointer}
+button:hover{border-color:#ece8e1}button.sel{background:#ece8e1;color:#0f1923}
+#start{background:#ff4655;border:0;font-size:28px;padding:13px 60px;margin-top:18px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:20px}
+#shop{display:none;background:#0f1923cc}
+.items{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:12px}
+.items button{text-align:left;padding:12px}.items small{display:block;font-weight:500;font-size:16px;letter-spacing:0;opacity:.75}
+.items button:disabled{opacity:.35;cursor:default}
+.panel{position:relative}
+#gear{position:absolute;top:10px;right:10px;font-size:30px;padding:2px 12px;line-height:1.2}
+.tabs{display:flex;gap:6px;margin:6px 0 12px}
+#settings{display:none}
+h2{font-size:38px;letter-spacing:3px}h3{font-size:22px;margin-top:14px;opacity:.8}
+#code{font:inherit;font-size:20px;background:#1b2733;color:#ece8e1;border:1px solid #ece8e144;padding:7px 10px;width:150px}
+.sw{display:inline-block;width:38px;height:14px;margin-right:8px;vertical-align:middle;border:1px solid #0006}
+#codeMsg{font-size:18px;color:#9df5c9}#coinTxt,#coinsHud{color:#f2b84b}
+#coinsHud{right:30px;bottom:165px;font-size:22px}
+#bindList button{min-width:110px;margin-right:6px;padding:4px 10px;font-size:17px}
+
+body.lobby{background:radial-gradient(circle at 50% 66%,#ffd27a 0 4%,#ff7ab8 16%,#8a4fd8 46%,#2b2a7a 100%)}
+#menu{flex-direction:column}.screen.lob{background:none}
+#nav{display:flex;gap:6px;align-items:center;padding:12px 22px;font-style:italic}
+#nav button{background:none;border:0;font-size:24px;font-weight:800;opacity:.75;padding:6px 14px}
+#nav button.sel{opacity:1;border-bottom:4px solid #ffe14a}
+#logo{font-size:36px;font-weight:800;margin-right:auto}#logo span{color:#ffe14a}
+#coinTxt{margin-left:auto;font-size:26px;font-weight:700}#gear{position:static;font-size:26px}
+#tabPlay{flex:1;position:relative}#keyList{display:none}
+#modeBox{position:absolute;left:22px;bottom:22px;width:310px;background:#12123acc;padding:14px}
+#start{width:100%;margin:12px 0 0;background:#ffe14a;color:#10102a;font-style:italic;font-size:36px;padding:10px}
+#agents{position:absolute;right:22px;top:6px;display:flex;flex-direction:column;gap:6px;width:290px}
+.ag{border-left:6px solid var(--c);background:#12123acc;text-align:left;font-style:italic;letter-spacing:1px}
+.ag.sel{background:var(--c);color:#10102a}.ag small{display:block;font-size:14px;font-weight:500;letter-spacing:0}
+#party{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:70px}
+#party i{width:44px;height:44px;border-radius:50%;background:#12123a99;border:2px solid #fff6;text-align:center;line-height:40px;font-size:28px;font-style:normal}
+.pane{padding:10px 30px 30px;overflow:auto;flex:1;background:#12123aee;margin:0 22px 22px}
+.tiers{display:flex;gap:6px;overflow-x:auto;padding:10px 0}.tier{min-width:124px;display:flex;flex-direction:column;gap:6px}
+.tier u{text-decoration:none;font-size:22px;font-weight:800}.tier.ok u{color:#ffe14a}.tier button{padding:10px 6px;font-size:16px;min-height:80px}.tier .prem{border-color:#ffe14a}
+.tier small{display:block;font-size:14px;font-weight:500;letter-spacing:0}
+.q{display:flex;gap:12px;align-items:center;background:#1b2733;padding:10px 14px;margin:6px 0;font-size:21px}.q>div{flex:1}
+.q small{display:block;font-size:15px;opacity:.7}.q i{display:block;height:6px;background:#0008;margin-top:4px}.q u{display:block;height:100%;background:#ffe14a}
+.gold{color:#ffe14a}.grow{flex:1}.items .sw{display:block;width:100%;height:18px;margin:0 0 6px}
+.ab{width:100px;font-size:14px}
+#fl{inset:0;background:#fff;opacity:0}
+#ace{inset:0;display:flex;align-items:center;justify-content:center;font-size:30vw;font-weight:800;font-style:italic;color:#ffd24a;text-shadow:0 0 50px #ff4655,0 10px 0 #7a1a22;opacity:0;z-index:4}
+#ace.go{animation:ace 3.2s ease-out}@keyframes ace{0%{opacity:0;transform:scale(3.5) rotate(-6deg)}12%{opacity:1;transform:scale(1) rotate(-3deg)}80%{opacity:1}100%{opacity:0;transform:scale(1.2)}}
+#board{display:none;left:50%;top:50%;transform:translate(-50%,-50%);background:#0f1923f0;padding:18px 34px;min-width:460px;z-index:4}
+#board table{width:100%;font-size:22px;border-collapse:collapse}#board td,#board th{padding:3px 12px;text-align:left}
+#board .al td{color:#17c3a5}#board .en td{color:#ff4655}#board small{display:block;margin-top:8px;font-size:17px;opacity:.8}
+body.lobby{background:var(--sun) center/cover no-repeat,#1b1030}
+.pv canvas{width:100%;height:auto;display:block;margin-bottom:6px;background:#0007}.pv{display:block}
+#dmgn{position:fixed;left:50%;top:50%;margin:-40px 0 0 26px;font-size:28px;font-weight:800;opacity:0;pointer-events:none;text-shadow:0 2px 4px #000}
+.items button .rar{display:inline-block;font-size:13px;letter-spacing:1px;text-transform:uppercase;padding:0 6px;margin-left:6px;color:#0f1923;font-weight:800}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="hud" id="vign"></div>
+<div class="hud" id="scope"></div>
+<div id="hudroot"><div class="hud" id="fl"></div><div class="hud" id="ace">ASS</div><div class="hud" id="board"></div>
+ <div class="hud" id="top"><div class="team" id="allyPips"></div><div class="score" id="sa">0</div><div id="timer">0:00</div><div class="score" id="sb">0</div><div class="team" id="enemyPips"></div></div>
+ <canvas class="hud" id="minimap" width="180" height="216"></canvas>
+ <div class="hud" id="feed"></div>
+ <div class="hud" id="hp"><span id="arv"></span><span id="hpv">100</span></div>
+ <div class="hud" id="abil"><div class="ab" id="abQ"><b>Q</b>Rauch</div><div class="ab" id="abE"><b>E</b>Dash</div><div class="ab" id="abF"><b>F</b>Kern</div></div>
+ <div class="hud" id="credits"></div><div class="hud" id="coinsHud"></div>
+ <div class="hud" id="ammo"><div id="wname"></div><span id="mag"></span> <span id="res"></span></div>
+ <div class="hud" id="cross"><i></i><i></i><i></i><i></i></div>
+ <div class="hud" id="hit"></div><div class="hud" id="dmgdir"></div>
+ <div class="hud" id="msg"></div><div class="hud" id="prompt"></div><div class="hud" id="bar"><div></div></div>
+</div>
+<div class="screen lob" id="menu">
+<div id="nav"><b id="logo">SPLIT<span>LINE</span></b><button class="sel" data-tab="play">SPIELEN</button><button data-tab="inv">INVENTAR</button><button data-tab="skins">SHOP</button><button data-tab="pass">BATTLE PASS</button><button data-tab="quests">AUFGABEN</button><span id="coinTxt"></span><button id="gear" title="Einstellungen">⚙</button></div>
+<div id="tabPlay"><div id="agents"></div><div id="party"><i>+</i><i>+</i><i>+</i></div>
+<div id="modeBox"><div class="sub" id="modeText"></div><div class="row">Seite: <button data-side="A">Angreifer</button><button data-side="B">Verteidiger</button></div><div class="row">Bots: <button data-d="0">Leicht</button><button data-d="1">Normal</button><button data-d="2">Schwer</button></div><div class="keys" id="keyList"></div><button id="start">SPIELEN</button><button id="fs" style="margin-left:10px;font-size:20px">⛶ Vollbild</button></div></div>
+<div class="pane" id="tabSkins" style="display:none"><div class="row" id="rotT"></div><div class="row" id="skinCats"></div><div class="items" id="skinItems"></div><div class="row">Code: <input id="code" maxlength="12" placeholder="Code eingeben"><button id="codeBtn">EINLÖSEN</button><span id="codeMsg"></span></div><div class="sub">Coins: Abschuss +10, Runde gewonnen +100.</div></div>
+<div class="pane" id="tabPass" style="display:none"><div id="passBox"></div></div>
+<div class="pane" id="tabInv" style="display:none"><div class="row" id="invCats"></div><div class="items" id="invItems"></div></div>
+<div class="pane" id="tabQuests" style="display:none"></div>
+</div>
+<div class="screen" id="settings"><div class="panel">
+ <h2>EINSTELLUNGEN</h2>
+ <div class="row">Maus-Empfindlichkeit: <input id="sens" type="range" min="0.3" max="3" step="0.1" value="1"> <label><input type="checkbox" id="inv"> Y invertieren</label></div>
+ <div class="row">Bildrate (FPS): <span id="fpsBtns"></span></div>
+ <div class="row">Grafikauflösung: <span id="resBtns"></span></div>
+ <h3>Steuerung – Feld anklicken, dann Taste bzw. Maustaste drücken (Esc = abbrechen)</h3>
+ <div class="keys" id="bindList"></div>
+ <div class="row"><button id="resetBinds">Standard</button><button id="closeSet">ZURÜCK</button></div>
+</div></div>
+<div class="screen" id="shop"><div class="panel"><div class="row" style="justify-content:space-between"><h2>KAUFMENÜ</h2><span id="shopCr"></span></div><div class="items" id="items"></div><div class="row"><button id="closeShop">Schließen</button></div></div></div>
+
+<div id="dmgn"></div>
+<script>
+// VOLLSTÄNDIGE WEBSITE-DATEI WIRD HIER JETZT NICHT ERSETZT.
+// Dieser Platzhalter darf nicht verwendet werden.
+</script>
+</body>
+</html>
